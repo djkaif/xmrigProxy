@@ -1,0 +1,63 @@
+name: Build and release (Linux x64)
+
+on:
+  workflow_dispatch:        # run manually from the Actions tab
+  push:
+    branches: [main]
+
+permissions:
+  contents: write           # needed to create tags and releases
+
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - name: Checkout (with tags)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libuv1-dev libssl-dev
+
+      - name: Compute tag (day-month-counter, Asia/Dhaka time)
+        id: tag
+        run: |
+          BASE="$(TZ=Asia/Dhaka date +%-d-%-m)"
+          N=0
+          while git rev-parse -q --verify "refs/tags/${BASE}-${N}" >/dev/null; do
+            N=$((N+1))
+          done
+          echo "name=${BASE}-${N}" >> "$GITHUB_OUTPUT"
+          echo "Tag: ${BASE}-${N}"
+
+      - name: Build
+        run: |
+          mkdir build && cd build
+          cmake .. -DCMAKE_BUILD_TYPE=Release -DWITH_TLS=ON
+          make -j"$(nproc)"
+          ./xmrig-proxy --version
+
+      - name: Package
+        run: |
+          TAG="${{ steps.tag.outputs.name }}"
+          DIR="xmrig-proxy-qrl-${TAG}-linux-x64"
+          mkdir "$DIR"
+          cp build/xmrig-proxy "$DIR/"
+          cp src/config.json "$DIR/" 2>/dev/null || true
+          tar -czf "${DIR}.tar.gz" "$DIR"
+          sha256sum "${DIR}.tar.gz" > "${DIR}.tar.gz.sha256"
+          echo "ASSET=${DIR}.tar.gz" >> "$GITHUB_ENV"
+
+      - name: Create release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="${{ steps.tag.outputs.name }}"
+          gh release create "$TAG" \
+            "$ASSET" "$ASSET.sha256" \
+            --target "${{ github.sha }}" \
+            --title "xmrig-proxy QRL fork ${TAG}" \
+            --notes "Linux x64 build of the xmrig-proxy QRL fork. Dev fee: see README. Needs libuv1 and libssl installed. Verify with the .sha256 file."
