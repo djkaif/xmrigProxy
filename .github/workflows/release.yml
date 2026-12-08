@@ -36,7 +36,7 @@ jobs:
       - name: Build
         run: |
           mkdir build && cd build
-          cmake .. -DCMAKE_BUILD_TYPE=Release -DWITH_TLS=ON -DWITH_DEBUG_LOG=ON
+          cmake .. -DCMAKE_BUILD_TYPE=Release -DWITH_TLS=ON
           make -j"$(nproc)"
           ./xmrig-proxy --version
 

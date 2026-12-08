@@ -145,7 +145,6 @@ void xmrig::Miner::setJob(Job &job, int64_t extra_nonce)
     if (hasExtension(EXT_NICEHASH)) {
       snprintf(m_sendBuf, 4, "%02hhx", m_fixedByte);
       memcpy(job.rawBlob() + (job.nonceOffset() + 3) * 2, m_sendBuf, 2);
-      LOG_INFO("[%s] miner id=%" PRId64 " fixed byte %02x", m_ip, m_id, m_fixedByte);
     }
 
   
